@@ -388,7 +388,7 @@ var ac = null, strikeSound = null;
 function startRadio() {
   wanted = true; aliveAt = Date.now(); lastTime = -1; setState('connecting');
   var mine = ++attempt;
-  radio.src = RADIO; radio.volume = 1;
+  radio.src = RADIO; setVolume();
   var p = radio.play();
   if (p) p.catch(function (e) { if (mine === attempt && e.name === 'NotAllowedError') { wanted = false; setState('ask'); } });
 }
@@ -415,7 +415,8 @@ function unlock() {
 function strike() {
   if (!ac || !strikeSound) return;
   var s = ac.createBufferSource(); s.buffer = strikeSound; s.connect(ac.destination); s.start();
-  radio.volume = 0.35; setTimeout(function () { radio.volume = 1; }, strikeSound.duration * 1000);
+  striking = true; setVolume();
+  setTimeout(function () { striking = false; setVolume(); }, strikeSound.duration * 1000);
 }
 // a heavy wooden bead
 function knock() {
@@ -423,6 +424,71 @@ function knock() {
   var t = ac.currentTime, g = ac.createGain(); g.connect(ac.destination);
   g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
   [330, 905].forEach(function (f, i) { var o = ac.createOscillator(), v = ac.createGain(); v.gain.value = i ? 0.35 : 1; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.8, t + 0.08); o.connect(v); v.connect(g); o.start(t); o.stop(t + 0.1); });
+}
+
+// ---------- the Fajr alarm ----------
+// An old twin-bell alarm clock: it starts softly, grows for a minute, and stops at any press or after five minutes.
+var RING_MS = 5 * 60000, LATE_MS = 10 * 60000;
+var striking = false, ringing = 0, ringTimer = 0, bellSound = null, fajrAt = 0, sayUntil = 0;
+function setVolume() { radio.volume = ringing ? 0.12 : striking ? 0.35 : 1; }
+function makeBell() {
+  var rate = ac.sampleRate, n = Math.floor(rate * 2.6), b = ac.createBuffer(1, n, rate), d = b.getChannelData(0), i, k, top = 0;
+  var parts = [[1, 1, 0.35], [2.32, 0.6, 0.22], [3.85, 0.35, 0.12], [5.6, 0.2, 0.06]]; // ratio, level, decay
+  for (k = 0; k < 26; k++) { // the hammer goes from one bell to the other, 13 times a second
+    var from = Math.floor(k / 13 * rate), f = k % 2 ? 1180 : 1010;
+    parts.forEach(function (q) {
+      var w = 2 * Math.PI * f * q[0] / rate, fall = Math.exp(-1 / (q[2] * rate)), a = q[1];
+      for (i = from; i < n && a > 0.0005; i++) { d[i] += a * Math.sin(w * (i - from)); a *= fall; }
+    });
+  }
+  for (i = 0; i < n; i++) { d[i] *= Math.min(1, i / 60, (n - i) / (rate * 0.2)); top = Math.max(top, Math.abs(d[i])); }
+  for (i = 0; i < n; i++) d[i] *= 0.9 / top;
+  return b;
+}
+function bell(level) {
+  if (!ac) return;
+  if (ac.state === 'suspended') ac.resume();
+  bellSound = bellSound || makeBell();
+  var s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = level;
+  s.buffer = bellSound; s.connect(g); g.connect(ac.destination); s.start();
+  return s;
+}
+var ringNow = null;
+function ring() {
+  var age = Date.now() - ringing;
+  if (age > RING_MS) { stopRing(); return; }
+  ringNow = bell(0.15 + 0.85 * Math.min(1, age / 60000)); ringTimer = setTimeout(ring, 3600);
+}
+function startRing() { if (!ac) unlock(); ringing = Date.now(); setVolume(); ring(); drawBottom(); }
+function stopRing() { clearTimeout(ringTimer); if (ringNow) ringNow.stop(); ringNow = null; ringing = 0; setVolume(); drawBottom(); }
+function alarmOn() { return saved.alarm !== false; }
+function watchFajr(now) {
+  if (fajrAt && now >= fajrAt) { if (alarmOn() && now - fajrAt < LATE_MS && !ringing) startRing(); fajrAt = 0; }
+  if (!fajrAt) fajrAt = nextFajr(now);
+}
+function nextFajr(now) {
+  var city = CITIES[CITY], day = Math.floor((now + city.zone * HOUR) / DAY), t = timesOf(day, city)[0].at;
+  return t > now ? t : timesOf(day + 1, city)[0].at;
+}
+function switchAlarm() {
+  saved.alarm = !alarmOn(); save(); sayUntil = Date.now() + 6000;
+  if (alarmOn()) bell(0.5); // so that one hears what it will be like
+  drawBottom();
+}
+function alarmText() {
+  if (ringing) return 'اضغط لإيقاف المنبه';
+  if (!alarmOn()) return 'منبه الفجر مقفول';
+  var d = new Date(nextFajr(nowMs()) + zoneOf(nowMs()) * HOUR);
+  return 'منبه الفجر ' + arabic(twelve(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()));
+}
+var BELL_X = W - 21 * U, BELL_Y = BOT - 15 * U;
+function drawBell(c) {
+  var s = 8 * U, x = BELL_X, y = BELL_Y, on = alarmOn();
+  c.save(); c.translate(x, y); c.scale(s, s); c.fillStyle = c.strokeStyle = on ? ORANGE : '#2a1206'; if (!on) c.globalAlpha = 0.8;
+  c.beginPath(); c.moveTo(-0.85, 0.55); c.bezierCurveTo(-0.45, 0.2, -0.7, -0.75, 0, -0.8); c.bezierCurveTo(0.7, -0.75, 0.45, 0.2, 0.85, 0.55); c.closePath(); c.fill();
+  c.beginPath(); c.arc(0, 0.72, 0.2, 0, 7); c.fill(); c.beginPath(); c.arc(0, -0.85, 0.13, 0, 7); c.fill();
+  if (!on) { c.lineWidth = 0.16; c.lineCap = 'round'; c.beginPath(); c.moveTo(-0.85, -0.85); c.lineTo(0.85, 0.9); c.stroke(); }
+  c.restore();
 }
 
 // ---------- the texts in the wood ----------
@@ -441,8 +507,9 @@ var last = null;
 function drawBottom(v) {
   v = last = v || last;
   if (!v) return;
+  var say = ringing || Date.now() < sayUntil ? alarmText() : '';
   var d = nowMs() < dhikrUntil, n = saved.counts[saved.dhikr] || 0;
-  var key = [d, d ? saved.dhikr + '/' + String(n).length : v.cAmpm + v.cairo.length + v.hijri, state].join();
+  var key = [d, d ? saved.dhikr + '/' + String(n).length : v.cAmpm + v.cairo.length + v.hijri, state, say, alarmOn()].join();
   if (key !== bottomKey) {
     bottomKey = key; bc.clearRect(0, 0, W, BOT); bc.drawImage(bottomPlank, 0, 0);
     if (d) {
@@ -455,10 +522,11 @@ function drawBottom(v) {
       text(bc, v.cAmpm, cairo.cx + half + 7 * U, 32 * U, 14 * U, BLUE, { align: 'left' });
       text(bc, v.hijri, W / 2, 68 * U, 19 * U, CREAM, { font: RQ });
     }
-    var t = RADIO_TEXT[state], fs = 16 * U, w = widthOf(bc, t, fs, RQ), x = W / 2 + w / 2 - fs * 0.1, y = 92 * U;
-    bc.save(); if (state !== 'on') bc.globalAlpha = 0.75;
-    text(bc, t, W / 2 - fs * 0.6, y, fs, CREAM, { font: RQ });
-    speaker(bc, x, y, fs, state === 'on'); bc.restore();
+    var t = say || RADIO_TEXT[state], fs = 16 * U, w = widthOf(bc, t, fs, RQ), x = W / 2 + w / 2 - fs * 0.1, y = 92 * U;
+    bc.save(); if (!say && state !== 'on') bc.globalAlpha = 0.75;
+    text(bc, t, say ? W / 2 : W / 2 - fs * 0.6, y, fs, CREAM, { font: RQ });
+    if (!say) speaker(bc, x, y, fs, state === 'on');
+    bc.restore(); drawBell(bc);
     text(bc, 'Megabary', 12 * U, BOT - 7 * U, 10 * U, '#1c0b01', { align: 'left', base: 'alphabetic', shadow: 'rgba(255,206,146,.26)', dy: 2 });
     counter.text = cairo.text = '';
   }
@@ -486,7 +554,7 @@ function checkTime() {
     var off = at + 500 - (sent + got) / 2;
     if (Math.abs(off) < 5000) off = 0;
     if (Math.abs(off - skew) < 5000) return;
-    skew = off; emptyAt = nextAt = 0; around = null; hourNow = 0; tick();
+    skew = off; emptyAt = nextAt = 0; around = null; hourNow = fajrAt = 0; tick();
   }).catch(function () { /* keep the TV's own time */ });
 }
 function twelve(h) { return h % 12 || 12; }
@@ -494,7 +562,7 @@ function tick() {
   var now = nowMs(), d = new Date(now + zoneOf(now) * HOUR), c = new Date(now + cairoOffset(now) * HOUR), h = twelve(d.getUTCHours());
   drawTop({ time: h + ':' + pad(d.getUTCMinutes()), ampm: d.getUTCHours() < 12 ? 'AM' : 'PM', date: d.getUTCDate() + '/' + (d.getUTCMonth() + 1) + '/' + d.getUTCFullYear() });
   drawBottom({ hijri: hijri(Math.floor((now + zoneOf(now) * HOUR) / DAY)), cairo: twelve(c.getUTCHours()) + ':' + pad(c.getUTCMinutes()), cAmpm: c.getUTCHours() < 12 ? 'AM' : 'PM' });
-  watchRadio(Date.now());
+  watchRadio(Date.now()); watchFajr(now);
   if (h !== hourNow) {
     if (hourNow > 0 && now - emptyAt < 60000) strike(); // not after the TV slept through the hour
     if (h < hourNow) hours.finish(hourNow, h); else hours.set(h);
@@ -568,11 +636,16 @@ function press() {
   if (f && !document.fullscreenElement && !document.webkitFullscreenElement) { try { var p = f.call(r); if (p) p.catch(function () { }); } catch (e) { /* stays in the window */ } }
 }
 var wheelAt = 0;
-addEventListener('click', press);
+addEventListener('click', function (e) {
+  if (ringing) { stopRing(); return; }
+  var b = el('bottom').getBoundingClientRect(), k = b.width / W;
+  if (Math.abs(e.clientX - b.left - BELL_X * k) < 18 * U * k && Math.abs(e.clientY - b.top - BELL_Y * k) < 15 * U * k) { unlock(); switchAlarm(); } else press();
+});
 addEventListener('keydown', function (e) {
   var k = e.keyCode;
   if (k !== 13 && k !== 32 && (k < 37 || k > 40) && k !== 415 && k !== 19 && k !== 413) return;
   e.preventDefault();
+  if (ringing) { if (!e.repeat) stopRing(); return; }
   if (k >= 37 && k <= 40) { unlock(); if (k === 40) count(1); else if (k === 38) count(-1); else choose(k === 37 ? 1 : -1); return; }
   if (e.repeat) return;
   if (k === 415) { unlock(); if (!wanted) startRadio(); } else if (k === 19 || k === 413) { if (wanted) stopRadio(); } else press();
@@ -580,7 +653,7 @@ addEventListener('keydown', function (e) {
 addEventListener('wheel', function (e) {
   e.preventDefault();
   var now = Date.now();
-  if (!e.deltaY || now - wheelAt < 90) return;
+  if (ringing || !e.deltaY || now - wheelAt < 90) return;
   wheelAt = now; count(e.deltaY > 0 ? 1 : -1);
 }, { passive: false });
 el('holder').addEventListener('mouseenter', function () { hover = true; if (started) tick(); });
