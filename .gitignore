@@ -1,0 +1,4 @@
+# Sounds that must not be handed out as files of their own, and the code of the locked one
+src/ramadan/hour-ramadan.mp3
+src/ramadan/call-*.mp3
+*code*.txt
