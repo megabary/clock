@@ -365,6 +365,21 @@ function cairoOffset(ms) {
   return ms >= last(3, 5) - 2 * HOUR && ms < last(9, 4) + 21 * HOUR ? 3 : 2;
 }
 
+// The Hijri date, Umm al-Qura calendar. Written out because old TVs may lack it: from the first
+// day of 1448, one number a year, one bit a month from Muharram on, 1 = 30 days, 0 = 29.
+var HIJRI_YEAR = 1448, HIJRI_DAY = 20620, HIJRI = [1461,694,2646,3661,2853,2898,2922,1453,686,2351,1175,1611,1701,1708,2774,1373,1181,2637,3350,3477,1450,1461,730,2395,1197];
+var HIJRI_MONTHS = ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'];
+function hijri(day) { // days since 1970
+  var left = day - HIJRI_DAY;
+  if (left < 0) return '';
+  for (var y = 0; y < HIJRI.length; y++) for (var m = 0; m < 12; m++) {
+    var n = HIJRI[y] >> (11 - m) & 1 ? 30 : 29;
+    if (left < n) return arabic(left + 1) + ' ' + HIJRI_MONTHS[m] + ' ' + arabic(HIJRI_YEAR + y) + ' هـ';
+    left -= n;
+  }
+  return '';
+}
+
 // ---------- tasbih ----------
 var DHIKR = ['سبحان الله', 'الحمد لله', 'لا إله إلا الله', 'الله أكبر', 'أستغفر الله', 'سبحان الله وبحمده', 'سبحان الله العظيم وبحمده', 'لا حول ولا قوة إلا بالله', 'اللهم صلِّ على محمد'];
 var saved = { dhikr: 0, counts: {} }, dhikrUntil = 0;
@@ -444,14 +459,18 @@ function drawBottom(v) {
   v = last = v || last;
   if (!v) return;
   var d = nowMs() < dhikrUntil, n = saved.counts[saved.dhikr] || 0;
-  var key = [d, d ? saved.dhikr + '/' + String(n).length : v.cAmpm + v.cairo.length, state].join();
+  var key = [d, d ? saved.dhikr + '/' + String(n).length : v.cAmpm + v.cairo.length + v.hijri, state].join();
   if (key !== bottomKey) {
     bottomKey = key; bc.clearRect(0, 0, W, BOT); bc.drawImage(bottomPlank, 0, 0);
     if (d) {
       var size = Math.min(27, 430 / DHIKR[saved.dhikr].length) * U;
       text(bc, DHIKR[saved.dhikr], W / 2, 20 * U, size * 0.9, MINT, { font: RQ });
     } else {
-      text(bc, 'Cairo', W / 2, 18 * U, 17 * U, BLUE); text(bc, v.cAmpm, cairo.after(v.cairo) - 3 * U, 52 * U, 14 * U, BLUE);
+      var half = cairo.after(v.cairo) - cairo.cx - 20 * U; // half the width of the cards
+      cairo.cx = W / 2 + 14 * U;
+      text(bc, 'Cairo', cairo.cx - half - 8 * U, 32 * U, 17 * U, BLUE, { align: 'right' });
+      text(bc, v.cAmpm, cairo.cx + half + 7 * U, 32 * U, 14 * U, BLUE, { align: 'left' });
+      text(bc, v.hijri, W / 2, 68 * U, 19 * U, CREAM, { font: RQ });
     }
     var t = RADIO_TEXT[state], fs = 16 * U, w = widthOf(bc, t, fs, RQ), x = W / 2 + w / 2 - fs * 0.1, y = 92 * U;
     bc.save(); if (state !== 'on') bc.globalAlpha = 0.75;
@@ -493,7 +512,7 @@ function twelve(h) { return h % 12 || 12; }
 function tick() {
   var now = nowMs(), d = new Date(now + zoneOf(now) * HOUR), c = new Date(now + cairoOffset(now) * HOUR), h = twelve(d.getUTCHours());
   drawTop({ time: h + ':' + pad(d.getUTCMinutes()), ampm: d.getUTCHours() < 12 ? 'AM' : 'PM', date: DAYS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] });
-  drawBottom({ cairo: twelve(c.getUTCHours()) + ':' + pad(c.getUTCMinutes()), cAmpm: c.getUTCHours() < 12 ? 'AM' : 'PM' });
+  drawBottom({ hijri: hijri(Math.floor((now + zoneOf(now) * HOUR) / DAY)), cairo: twelve(c.getUTCHours()) + ':' + pad(c.getUTCMinutes()), cAmpm: c.getUTCHours() < 12 ? 'AM' : 'PM' });
   watchRadio(Date.now());
   if (h !== hourNow) {
     if (hourNow > 0 && now - emptyAt < 60000) strike(); // not after the TV slept through the hour
@@ -547,7 +566,7 @@ function start() {
   topPlank = offscreen(W, TOP); bottomPlank = offscreen(W, BOT);
   tc = layer('top', 0, 0, W, TOP); bc = layer('bottom', 0, TOP + GH, W, BOT);
   gc = layer('glass', 0, 0, W, GH); sc = layer('stream', Math.round((W - STRIP) / 2), Math.ceil(H), STRIP, Math.floor(H));
-  clock = new Flip(tc, W * 0.44, 13 * U, 56 * U, CREAM); cairo = new Flip(bc, W * 0.45, 32 * U, 40 * U, BLUE); counter = new Flip(bc, W / 2, 35 * U, 38 * U, MINT);
+  clock = new Flip(tc, W * 0.44, 13 * U, 56 * U, CREAM); cairo = new Flip(bc, W / 2, 11 * U, 40 * U, BLUE); counter = new Flip(bc, W / 2, 35 * U, 38 * U, MINT);
   hours = new Beads('hours', 18 * U, 27.6 * U, 12, ['#e4f8ff', '#86d3ef', '#3f9cc4', '#1f5f7d'], true);
   hand = new Beads('hand', W - 18 * U, 24 * U, 11, ['#ffd9a0', '#d9822b', '#7d4208', '#5a2f06'], false);
   hours.draw(); hand.draw(); started = true;
