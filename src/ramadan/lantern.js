@@ -295,5 +295,5 @@ addEventListener('keydown', function (e) { // before the clock's own keys
   else if (k === 13) { if (!e.repeat) padKey(PAD[padAt]); }
   else { padAt = wrap(padAt + (k === 37 ? -1 : k === 39 ? 1 : k === 38 ? -3 : 3), 12); padDraw(); }
 }, true);
-addEventListener('hashchange', function () { if (location.hash === '#code') openPad(); });
+addEventListener('hashchange', function () { if (location.hash === '#code') openPad(); else location.reload(); }); // #ramadan: a look at Ramadan before its time
 if (location.hash === '#code') openPad();

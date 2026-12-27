@@ -863,7 +863,7 @@ addEventListener('keydown', function (e) { // before the clock's own keys
   else if (k === 13) { if (!e.repeat) padKey(PAD[padAt]); }
   else { padAt = wrap(padAt + (k === 37 ? -1 : k === 39 ? 1 : k === 38 ? -3 : 3), 12); padDraw(); }
 }, true);
-addEventListener('hashchange', function () { if (location.hash === '#code') openPad(); });
+addEventListener('hashchange', function () { if (location.hash === '#code') openPad(); else location.reload(); }); // #ramadan: a look at Ramadan before its time
 if (location.hash === '#code') openPad();
 
 // ---------- the clock itself ----------
@@ -871,7 +871,7 @@ var hours, hand, turning = false, hover = false, inkTo = 0, stopSand = null, san
 // The time shown is the city's, whatever time zone the TV is set to.
 function zoneOf(ms) { return CITY === 'cairo' ? cairoOffset(ms) : CITIES[CITY].zone; }
 // A TV's own clock may be wrong: take the time from the web server when they differ.
-var TRY = /[?&]at=([\d-]+T\d\d:\d\d(:\d\d)?)/.test(location.search) ? RegExp.$1 : '', skew = TRY && Date.parse(TRY + (RegExp.$2 ? '' : ':00') + '+03:00') - Date.now() || 0;
+var TRY = /[?&]at=([\d-]+T\d\d:\d\d(:\d\d)?)/.test(location.search) ? RegExp.$1 : location.hash === '#ramadan' ? '2027-02-17T18:05:20' : '', skew = TRY && Date.parse(TRY + (TRY.length > 16 ? '' : ':00') + '+03:00') - Date.now() || 0;
 function nowMs() { return Date.now() + skew; }
 function checkTime() {
   if (!window.fetch || location.protocol === 'file:' || TRY) return;

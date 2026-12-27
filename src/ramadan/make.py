@@ -42,9 +42,9 @@ r("strikeSound = b; }, function () { });", "strikeSound = b; }, function () { })
 a = s.index("function isRamadan(ms) {"); z = s.index("function timesOf("); s = s[:a] + "function isRamadan(ms) { return hijri(Math.floor(ms / DAY)).indexOf('رمضان') > 0; }\n" + s[z:]
 r("on ? ORANGE : '#2a1206'", "on ? ORANGE : LANTERN ? '#a98a78' : '#2a1206'")
 r("var say = ringing ||", "var say = Date.now() < shoutUntil ? shout : ringing ||")
-# trying out another day: ?at=2027-02-17T18:05
+# trying out another day: ?at=2027-02-17T18:05, or #ramadan for just before a Maghrib in Ramadan
 r("if (!window.fetch || location.protocol === 'file:') return;", "if (!window.fetch || location.protocol === 'file:' || TRY) return;")
-r("var skew = 0;", "var TRY = /[?&]at=([\\d-]+T\\d\\d:\\d\\d(:\\d\\d)?)/.test(location.search) ? RegExp.$1 : '', skew = TRY && Date.parse(TRY + (RegExp.$2 ? '' : ':00') + '+03:00') - Date.now() || 0;")
+r("var skew = 0;", "var TRY = /[?&]at=([\\d-]+T\\d\\d:\\d\\d(:\\d\\d)?)/.test(location.search) ? RegExp.$1 : location.hash === '#ramadan' ? '2027-02-17T18:05:20' : '', skew = TRY && Date.parse(TRY + (TRY.length > 16 ? '' : ':00') + '+03:00') - Date.now() || 0;")
 if prev: r("fonts.then(start, start);", rd(me + '/preview.js') + "\nfonts.then(start, start);")
 h = rd(src + '/page.html')
 def p(x, y):
