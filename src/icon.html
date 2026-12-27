@@ -1,0 +1,18 @@
+<!DOCTYPE html><canvas id="c" width="512" height="512"></canvas><script>
+// The icon: the clock's own wood, glass and sand, without the details that vanish when small.
+var c = document.getElementById('c').getContext('2d');
+function g(x0, y0, x1, y1, s) { var q = c.createLinearGradient(x0, y0, x1, y1); s.forEach(function (h, i) { q.addColorStop(i / (s.length - 1), h); }); return q; }
+function rr(x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+rr(0, 0, 512, 512, 96); c.fillStyle = '#12100e'; c.fill();
+var T = 122, B = 390, M = 256, A = 128, N = 13, H = 134;
+function glass() { c.beginPath(); c.moveTo(M - A, T); c.lineTo(M + A, T); c.bezierCurveTo(M + A, M - H * .42, M + N, M - H * .24, M + N, M); c.bezierCurveTo(M + N, M + H * .24, M + A, M + H * .42, M + A, B); c.lineTo(M - A, B); c.bezierCurveTo(M - A, M + H * .42, M - N, M + H * .24, M - N, M); c.bezierCurveTo(M - N, M - H * .24, M - A, M - H * .42, M - A, T); c.closePath(); }
+glass(); c.fillStyle = g(M - A, 0, M + A, 0, ['#5cbdf2', '#a6dffa', '#b4e6fc', '#5cbdf2']); c.fill();
+c.save(); glass(); c.clip(); c.fillStyle = g(0, T, 0, B, ['#f6cc70', '#e3a745', '#cf8d31']);
+c.beginPath(); c.moveTo(0, 172); c.quadraticCurveTo(M, 200, 512, 172); c.lineTo(512, M); c.lineTo(0, M); c.fill();
+c.fillRect(M - 6, M - 4, 12, 90); c.beginPath(); c.moveTo(0, 372); c.quadraticCurveTo(M - 60, 362, M, 318); c.quadraticCurveTo(M + 60, 362, 512, 372); c.lineTo(512, 512); c.lineTo(0, 512); c.fill(); c.restore();
+glass(); c.lineJoin = 'round'; c.lineWidth = 11; c.strokeStyle = '#58b9ec'; c.stroke();
+function beads(x, col, n, ys) { c.fillStyle = '#d9b968'; c.fillRect(x - 4, T, 8, B - T); ys.forEach(function (y) { var q = c.createRadialGradient(x - 8, y - 7, 2, x, y, 25); col.forEach(function (h, i) { q.addColorStop(i / 2, h); }); c.beginPath(); c.ellipse(x, y, 23, 18, 0, 0, 7); c.fillStyle = q; c.fill(); }); }
+beads(88, ['#e4f8ff', '#86d3ef', '#3f9cc4'], 5, [150, 254, 290, 326, 362]);
+beads(424, ['#ffd9a0', '#d9822b', '#7d4208'], 5, [150, 186, 222, 258, 362]);
+[46, 378].forEach(function (y) { rr(46, y, 420, 88, 22); c.fillStyle = g(0, y, 0, y + 88, ['#a86d38', '#8a5427', '#6a3f1b']); c.fill(); c.lineWidth = 5; c.strokeStyle = '#3d220d'; c.stroke(); c.fillStyle = 'rgba(230,180,120,.75)'; c.fillRect(70, y + 7, 372, 5); });
+</script>
