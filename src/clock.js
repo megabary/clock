@@ -355,13 +355,13 @@ try { saved = JSON.parse(localStorage.getItem('megabary')) || saved; } catch (e)
 function save() { try { localStorage.setItem('megabary', JSON.stringify(saved)); } catch (e) { /* private mode */ } }
 function count(step) {
   var n = Math.max(0, (saved.counts[saved.dhikr] || 0) + step);
-  saved.counts[saved.dhikr] = n; dhikrUntil = Date.now() + DHIKR_MS; save();
+  saved.counts[saved.dhikr] = n; dhikrUntil = nowMs() + DHIKR_MS; save();
   if (step > 0) knock();
   if (step > 0 && n % 11 === 0) hand.finish(11, 0); else hand.set(n % 11);
   tick();
 }
 function choose(step) {
-  saved.dhikr = wrap(saved.dhikr + step, DHIKR.length); dhikrUntil = Date.now() + DHIKR_MS; save();
+  saved.dhikr = wrap(saved.dhikr + step, DHIKR.length); dhikrUntil = nowMs() + DHIKR_MS; save();
   hand.set((saved.counts[saved.dhikr] || 0) % 11); tick();
 }
 
@@ -426,7 +426,7 @@ var last = null;
 function drawBottom(v) {
   v = last = v || last;
   if (!v) return;
-  var d = Date.now() < dhikrUntil, n = saved.counts[saved.dhikr] || 0;
+  var d = nowMs() < dhikrUntil, n = saved.counts[saved.dhikr] || 0;
   var key = [d, d ? saved.dhikr + '/' + String(n).length : v.cAmpm + v.cairo.length, state].join();
   if (key !== bottomKey) {
     bottomKey = key; bc.clearRect(0, 0, W, BOT); bc.drawImage(bottomPlank, 0, 0);
@@ -455,19 +455,36 @@ function speaker(c, x, y, s, on) {
 var hours, hand, turning = false, hover = false, inkTo = 0, stopSand = null, sandTo = 1, hourNow = -1, emptyAt = 0, nextAt = 0;
 var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+// The time shown is the city's, whatever time zone the TV is set to.
+function zoneOf(ms) { return CITY === 'cairo' ? cairoOffset(ms) : CITIES[CITY].zone; }
+// A TV's own clock may be wrong: take the time from the web server when they differ.
+var skew = 0;
+function nowMs() { return Date.now() + skew; }
+function checkTime() {
+  if (!window.fetch || location.protocol === 'file:') return;
+  var sent = Date.now();
+  fetch(location.pathname + '?t=' + sent, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+    var at = Date.parse(r.headers.get('date')), got = Date.now();
+    if (!r.ok || !at || got - sent > 5000) return;
+    var off = at + 500 - (sent + got) / 2;
+    if (Math.abs(off) < 5000) off = 0;
+    if (Math.abs(off - skew) < 5000) return;
+    skew = off; emptyAt = nextAt = 0; around = null; hourNow = 0; tick();
+  }).catch(function () { /* keep the TV's own time */ });
+}
 function twelve(h) { return h % 12 || 12; }
 function tick() {
-  var now = Date.now(), d = new Date(now), c = new Date(now + cairoOffset(now) * HOUR), h = twelve(d.getHours());
-  drawTop({ time: h + ':' + pad(d.getMinutes()), ampm: d.getHours() < 12 ? 'AM' : 'PM', date: DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] });
+  var now = nowMs(), d = new Date(now + zoneOf(now) * HOUR), c = new Date(now + cairoOffset(now) * HOUR), h = twelve(d.getUTCHours());
+  drawTop({ time: h + ':' + pad(d.getUTCMinutes()), ampm: d.getUTCHours() < 12 ? 'AM' : 'PM', date: DAYS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] });
   drawBottom({ cairo: twelve(c.getUTCHours()) + ':' + pad(c.getUTCMinutes()), cAmpm: c.getUTCHours() < 12 ? 'AM' : 'PM' });
-  watchRadio(now);
+  watchRadio(Date.now());
   if (h !== hourNow) {
     if (hourNow > 0 && now - emptyAt < 60000) strike(); // not after the TV slept through the hour
     if (h < hourNow) hours.finish(hourNow, h); else hours.set(h);
     hourNow = h;
   }
   var note = prayerNote(now), turn = false;
-  if (now >= emptyAt) { turn = emptyAt > 0 && !note.show; emptyAt = now - now % HOUR + HOUR - offsetMs(d); while (emptyAt <= now) emptyAt += HOUR; while (emptyAt - now > HOUR) emptyAt -= HOUR; }
+  if (now >= emptyAt) { turn = emptyAt > 0 && !note.show; emptyAt = now - now % HOUR + HOUR; }
   if (nextAt && now >= nextAt) turn = true;
   nextAt = prayers(now).next.at;
   var show = now >= dhikrUntil && (note.show || hover) ? note : null;
@@ -475,7 +492,6 @@ function tick() {
   var level = show ? show.left : (emptyAt - now) / HOUR;
   if (turn) { ink(0, 0); turnOver(level); } else if (!turning) { settle(level); ink(show ? 1 : 0, 420); }
 }
-function offsetMs(d) { return wrap(-d.getTimezoneOffset(), 60) * MINUTE; } // half-hour zones
 function ink(to, delay) {
   if (to === inkTo) return;
   inkTo = to;
@@ -518,9 +534,9 @@ function start() {
   hours = new Beads('hours', 18 * U, 27.6 * U, 12, ['#e4f8ff', '#86d3ef', '#3f9cc4', '#1f5f7d'], true);
   hand = new Beads('hand', W - 18 * U, 24 * U, 11, ['#ffd9a0', '#d9822b', '#7d4208', '#5a2f06'], false);
   hours.draw(); hand.draw(); started = true;
-  var now = new Date(); glass.left = 1 - (now.getMinutes() * 60 + now.getSeconds()) / 3600;
+  glass.left = 1 - nowMs() % HOUR / HOUR;
   drawGlass(); tick(); hand.set((saved.counts[saved.dhikr] || 0) % 11);
-  startRadio();
+  startRadio(); checkTime(); setInterval(checkTime, 6 * HOUR);
   (function loop() { setTimeout(function () { tick(); loop(); }, 1000 - Date.now() % 1000 + 5); })();
   setInterval(function () { if (!document.hidden && !turning) drawStream(); }, 66);
 }
