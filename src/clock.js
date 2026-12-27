@@ -472,8 +472,6 @@ function speaker(c, x, y, s, on) {
 
 // ---------- the clock itself ----------
 var hours, hand, turning = false, hover = false, inkTo = 0, stopSand = null, sandTo = 1, hourNow = -1, emptyAt = 0, nextAt = 0;
-var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 // The time shown is the city's, whatever time zone the TV is set to.
 function zoneOf(ms) { return CITY === 'cairo' ? cairoOffset(ms) : CITIES[CITY].zone; }
 // A TV's own clock may be wrong: take the time from the web server when they differ.
