@@ -494,7 +494,7 @@ function checkTime() {
 function twelve(h) { return h % 12 || 12; }
 function tick() {
   var now = nowMs(), d = new Date(now + zoneOf(now) * HOUR), c = new Date(now + cairoOffset(now) * HOUR), h = twelve(d.getUTCHours());
-  drawTop({ time: h + ':' + pad(d.getUTCMinutes()), ampm: d.getUTCHours() < 12 ? 'AM' : 'PM', date: DAYS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] });
+  drawTop({ time: h + ':' + pad(d.getUTCMinutes()), ampm: d.getUTCHours() < 12 ? 'AM' : 'PM', date: d.getUTCDate() + '/' + (d.getUTCMonth() + 1) + '/' + d.getUTCFullYear() });
   drawBottom({ hijri: hijri(Math.floor((now + zoneOf(now) * HOUR) / DAY)), cairo: twelve(c.getUTCHours()) + ':' + pad(c.getUTCMinutes()), cAmpm: c.getUTCHours() < 12 ? 'AM' : 'PM' });
   watchRadio(Date.now());
   if (h !== hourNow) {
