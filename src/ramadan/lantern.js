@@ -213,7 +213,7 @@ function loadCannons() {
   window.CANNONS.forEach(function (s, n) {
     var bin = atob(s), buf = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-    ac.decodeAudioData(buf.buffer, function (b) { cannons[n] = b; }, function () { });
+    ac.decodeAudioData(buf.buffer, function (b) { cannons[n] = b; if (missed && missed.n === n) { if (Date.now() - missed.at < 5 * MINUTE) { boomAt = performance.now(); playOver(b); } missed = null; } }, function () { });
   });
   window.CALLS.forEach(function (s, n) { if (s) ac.decodeAudioData(bytesOf(s).buffer, function (b) { calls[n] = b; }, function () { }); });
 }
@@ -223,7 +223,25 @@ function shoot(n, soundOnly) {
   shotAt = Date.now(); shout = SHOUTS[n]; shoutUntil = shotAt + 10000; bottomKey = '';
   var call = ac && calls[n];
   if (call) playOver(call);
+  if (!ac) missed = { n: n, at: shotAt };
   setTimeout(function () { boomAt = performance.now(); if (ac && cannons[n]) playOver(cannons[n]); }, call ? call.duration * 1000 + 150 : 0);
+}
+// Browsers keep a page silent until it is pressed: say so, and let a cannon that went unheard be heard at the press.
+var missed = null, needPress = false;
+function probeSound() {
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || ac) return;
+  var t = new AC();
+  setTimeout(function () {
+    var free = t.state === 'running';
+    if (t.close) t.close();
+    if (ac) return;
+    if (free) unlock(); else { needPress = true; drawBottom(); }
+  }, 700);
+}
+function firstPress() {
+  needPress = false;
+  if (location.hash === '#ramadan' && !shotAt) { skew = Date.parse('2027-02-17T18:05:52+03:00') - Date.now(); setTimeout(tick, 0); }
 }
 var SHOUTS = ['مدفع الإفطار.. اضرب!', 'مدفع السحور.. اضرب!'], shout = '', shoutUntil = 0, calls = [];
 var playing = null;

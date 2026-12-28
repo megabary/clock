@@ -26,7 +26,7 @@ r("// ---------- the clock itself ----------", rd(me + '/lantern.js') + "\n// --
 r("  drawTop({ time:", "  if (!turning && ramadan(now) !== LANTERN) dress(!LANTERN);\n  drawTop({ time:")
 r("watchRadio(Date.now()); watchFajr(now);", "watchRadio(Date.now()); watchFajr(now); watchIftar(now);")
 a = s.index("  topPlank = offscreen(W, TOP);"); z = s.index("  hours.draw(); hand.draw(); started = true;")
-s = s[:a] + "  dress(ramadan(nowMs())); started = true;" + s[z + len("  hours.draw(); hand.draw(); started = true;"):]
+s = s[:a] + "  dress(ramadan(nowMs())); started = true; probeSound();" + s[z + len("  hours.draw(); hand.draw(); started = true;"):]
 r("  var stage = el('turn');", "  var stage = el(LANTERN ? 'glass' : 'turn'), only = LANTERN; // the lantern stands still: only its glass turns")
 r("'rotate(' + glass.angle + 'deg)'; drawGlass();", "'rotate(' + glass.angle + 'deg)' + (only ? ' scale(' + (1 - 0.3 * Math.sin(Math.PI * k)).toFixed(3) + ')' : ''); drawGlass();")
 r("    hours.mirror(); hand.mirror(); drawGlass();", "    if (!only) { hours.mirror(); hand.mirror(); }\n    drawGlass();")
@@ -37,11 +37,11 @@ r("  if (alarmOn()) bell(0.5);", "  if (alarmOn() && LANTERN) shoot(1, true); el
 r("return 'منبه الفجر مقفول';", "return LANTERN ? 'مدفع السحور مقفول' : 'منبه الفجر مقفول';"); r("return 'منبه الفجر ' +", "return (LANTERN ? 'مدفع السحور ' : 'منبه الفجر ') +")
 r("  if (!ac || !strikeSound) return;", "  if (!ac || !strikeSound || Date.now() - shotAt < 10000) return;")
 r("  var s = ac.createBufferSource(); s.buffer = strikeSound; s.connect(ac.destination); s.start();\n  striking = true; setVolume();\n  setTimeout(function () { striking = false; setVolume(); }, strikeSound.duration * 1000);", "  playOver(LANTERN && (cannons[3] || cannons[2]) || strikeSound); // 3: the locked song, 2: the Ramadan tune")
-r("strikeSound = b; }, function () { });", "strikeSound = b; }, function () { });\n    loadCannons(); loadSong();")
+r("strikeSound = b; }, function () { });", "strikeSound = b; }, function () { });\n    loadCannons(); loadSong(); firstPress();")
 # Ramadan from the table: old TVs may lack the Hijri calendar, and Isha is later in Ramadan
 a = s.index("function isRamadan(ms) {"); z = s.index("function timesOf("); s = s[:a] + "function isRamadan(ms) { return hijri(Math.floor(ms / DAY)).indexOf('رمضان') > 0; }\n" + s[z:]
 r("on ? ORANGE : '#2a1206'", "on ? ORANGE : LANTERN ? '#a98a78' : '#2a1206'")
-r("var say = ringing ||", "var say = Date.now() < shoutUntil ? shout : ringing ||")
+r("var say = ringing ||", "var say = Date.now() < shoutUntil ? shout : LANTERN && needPress && !ringing ? 'اضغط عشان تسمع الأصوات' : ringing ||")
 # trying out another day: ?at=2027-02-17T18:05, or #ramadan for just before a Maghrib in Ramadan
 r("if (!window.fetch || location.protocol === 'file:') return;", "if (!window.fetch || location.protocol === 'file:' || TRY) return;")
 r("var skew = 0;", "var TRY = /[?&]at=([\\d-]+T\\d\\d:\\d\\d(:\\d\\d)?)/.test(location.search) ? RegExp.$1 : location.hash === '#ramadan' ? '2027-02-17T18:05:20' : '', skew = TRY && Date.parse(TRY + (TRY.length > 16 ? '' : ':00') + '+03:00') - Date.now() || 0;")

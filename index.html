@@ -437,7 +437,7 @@ function unlock() {
     var bin = atob(window.STRIKE), buf = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
     ac.decodeAudioData(buf.buffer, function (b) { strikeSound = b; }, function () { });
-    loadCannons(); loadSong();
+    loadCannons(); loadSong(); firstPress();
   }
   if (ac.state === 'suspended') ac.resume();
 }
@@ -535,7 +535,7 @@ var last = null;
 function drawBottom(v) {
   v = last = v || last;
   if (!v) return;
-  var say = Date.now() < shoutUntil ? shout : ringing || Date.now() < sayUntil ? alarmText() : '';
+  var say = Date.now() < shoutUntil ? shout : LANTERN && needPress && !ringing ? 'اضغط عشان تسمع الأصوات' : ringing || Date.now() < sayUntil ? alarmText() : '';
   var d = nowMs() < dhikrUntil, n = saved.counts[saved.dhikr] || 0;
   var key = [d, d ? saved.dhikr + '/' + String(n).length : v.cAmpm + v.cairo.length + v.hijri, state, say, alarmOn()].join();
   if (key !== bottomKey) {
@@ -781,7 +781,7 @@ function loadCannons() {
   window.CANNONS.forEach(function (s, n) {
     var bin = atob(s), buf = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-    ac.decodeAudioData(buf.buffer, function (b) { cannons[n] = b; }, function () { });
+    ac.decodeAudioData(buf.buffer, function (b) { cannons[n] = b; if (missed && missed.n === n) { if (Date.now() - missed.at < 5 * MINUTE) { boomAt = performance.now(); playOver(b); } missed = null; } }, function () { });
   });
   window.CALLS.forEach(function (s, n) { if (s) ac.decodeAudioData(bytesOf(s).buffer, function (b) { calls[n] = b; }, function () { }); });
 }
@@ -791,7 +791,25 @@ function shoot(n, soundOnly) {
   shotAt = Date.now(); shout = SHOUTS[n]; shoutUntil = shotAt + 10000; bottomKey = '';
   var call = ac && calls[n];
   if (call) playOver(call);
+  if (!ac) missed = { n: n, at: shotAt };
   setTimeout(function () { boomAt = performance.now(); if (ac && cannons[n]) playOver(cannons[n]); }, call ? call.duration * 1000 + 150 : 0);
+}
+// Browsers keep a page silent until it is pressed: say so, and let a cannon that went unheard be heard at the press.
+var missed = null, needPress = false;
+function probeSound() {
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || ac) return;
+  var t = new AC();
+  setTimeout(function () {
+    var free = t.state === 'running';
+    if (t.close) t.close();
+    if (ac) return;
+    if (free) unlock(); else { needPress = true; drawBottom(); }
+  }, 700);
+}
+function firstPress() {
+  needPress = false;
+  if (location.hash === '#ramadan' && !shotAt) { skew = Date.parse('2027-02-17T18:05:52+03:00') - Date.now(); setTimeout(tick, 0); }
 }
 var SHOUTS = ['مدفع الإفطار.. اضرب!', 'مدفع السحور.. اضرب!'], shout = '', shoutUntil = 0, calls = [];
 var playing = null;
@@ -942,7 +960,7 @@ function fit() {
 }
 function offscreen(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; plank(c.getContext('2d'), w, h); return c; }
 function start() {
-  dress(ramadan(nowMs())); started = true;
+  dress(ramadan(nowMs())); started = true; probeSound();
   glass.left = 1 - nowMs() % HOUR / HOUR;
   drawGlass(); tick(); hand.set((saved.counts[saved.dhikr] || 0) % 11);
   startRadio(); checkTime(); setInterval(checkTime, 6 * HOUR);
