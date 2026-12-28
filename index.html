@@ -910,6 +910,7 @@ function tick() {
   drawTop({ time: h + ':' + pad(d.getUTCMinutes()), ampm: d.getUTCHours() < 12 ? 'AM' : 'PM', date: d.getUTCDate() + '/' + (d.getUTCMonth() + 1) + '/' + d.getUTCFullYear() });
   drawBottom({ hijri: hijri(Math.floor((now + zoneOf(now) * HOUR) / DAY)), cairo: twelve(c.getUTCHours()) + ':' + pad(c.getUTCMinutes()), cAmpm: c.getUTCHours() < 12 ? 'AM' : 'PM' });
   watchRadio(Date.now()); watchFajr(now); watchIftar(now);
+  drift(now);
   if (h !== hourNow) {
     if (hourNow > 0 && now - emptyAt < 60000) strike(); // not after the TV slept through the hour
     if (h < hourNow) hours.finish(hourNow, h); else hours.set(h);
@@ -954,6 +955,17 @@ function turnOver(level) {
   });
 }
 
+// A still picture can mark a screen over the months, OLED above all. So the clock wanders a little
+// around the middle, about one pixel a minute: 30 to each side in two hours, 12 up and down.
+// The Ramadan look moves by itself.
+function drift(now) {
+  var k = Math.min(innerHeight / 1080, innerWidth / 620), x = 0, y = 0, s = el('stage').style;
+  if (typeof LANTERN === 'undefined' || !LANTERN) {
+    x = Math.max(0, Math.min(30 * k, (innerWidth - 575 * k) / 2 - 2)) * Math.sin(now / (120 * MINUTE) * 2 * Math.PI);
+    y = Math.max(0, Math.min(12 * k, (innerHeight - 1036 * k) / 2 - 2)) * Math.sin(now / (74 * MINUTE) * 2 * Math.PI);
+  }
+  s.marginLeft = Math.round(x) + 'px'; s.marginTop = Math.round(y) + 'px';
+}
 function fit() {
   var k = Math.min(innerWidth / (LANTERN ? 880 : 620), innerHeight / 1080);
   el('stage').style.transform = 'translate(-50%,-50%) scale(' + k + ')';
