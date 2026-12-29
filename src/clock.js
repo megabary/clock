@@ -411,7 +411,7 @@ function unlock() {
   }
   if (ac.state === 'suspended') ac.resume();
 }
-// Three strikes of a large bell on the hour (all in one recording), with the radio lowered under them.
+// Five wooden strokes on the hour, the fifth a run of quick knocks (all in one recording), with the radio lowered under them.
 function strike() {
   if (!ac || !strikeSound) return;
   var s = ac.createBufferSource(); s.buffer = strikeSound; s.connect(ac.destination); s.start();
