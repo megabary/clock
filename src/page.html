@@ -9,11 +9,13 @@
 <meta property="og:title" content="Megabary">
 <meta property="og:image" content="https://megabary.github.io/clock/icon-512.png">
 <meta name="theme-color" content="#000000">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1">
 <style>
 @font-face{font-family:Ub;font-weight:bold;src:url(data:font/woff2;base64,%UB%) format("woff2")}
 @font-face{font-family:Ruqaa;font-weight:bold;src:url(data:font/woff2;base64,%RQ%) format("woff2")}
 html,body{margin:0;height:100%;background:#000;overflow:hidden}
+/* cuts off the 1920 px stage before it is scaled: without this a phone takes the page to be that wide */
+body{position:fixed;left:0;top:0;width:100%}
 #stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px}
 #turn{position:absolute;left:672px;top:22px;width:575px;height:1036px}
 #holder{position:absolute;left:0;top:230px;width:575px;height:533px}
