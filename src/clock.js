@@ -563,7 +563,7 @@ function tick() {
   drawTop({ time: h + ':' + pad(d.getUTCMinutes()), ampm: d.getUTCHours() < 12 ? 'AM' : 'PM', date: d.getUTCDate() + '/' + (d.getUTCMonth() + 1) + '/' + d.getUTCFullYear() });
   drawBottom({ hijri: hijri(Math.floor((now + zoneOf(now) * HOUR) / DAY)), cairo: twelve(c.getUTCHours()) + ':' + pad(c.getUTCMinutes()), cAmpm: c.getUTCHours() < 12 ? 'AM' : 'PM' });
   watchRadio(Date.now()); watchFajr(now);
-  drift(now);
+  drift(now); setLight(now);
   if (h !== hourNow) {
     if (hourNow > 0 && now - emptyAt < 60000) strike(); // not after the TV slept through the hour
     if (h < hourNow) hours.finish(hourNow, h); else hours.set(h);
@@ -633,9 +633,37 @@ function start() {
   hours.draw(); hand.draw(); started = true;
   glass.left = 1 - nowMs() % HOUR / HOUR;
   drawGlass(); tick(); hand.set((saved.counts[saved.dhikr] || 0) % 11);
-  startRadio(); checkTime(); setInterval(checkTime, 6 * HOUR);
+  awakeUntil = Date.now() + WAKE_MS; startRadio(); checkTime(); setInterval(checkTime, 6 * HOUR);
   (function loop() { setTimeout(function () { tick(); loop(); }, 1000 - Date.now() % 1000 + 5); })();
-  setInterval(function () { if (!document.hidden && !turning) drawStream(); }, 66);
+  setInterval(function () { if (!document.hidden && !turning && light > 0) drawStream(); }, 66);
+}
+
+// ---------- the night ----------
+// On the TV only: from Isha the light goes down within the hour, then the screen is black while the radio plays on.
+// Each hour shows for a minute, softly; from Fajr the light comes back. A press in the dark only lights the clock.
+// Not in the Ramadan look, whose nights are for sitting up. A page cannot switch the TV's own backlight off.
+var TV = !/Android|iPhone|iPad|Windows|Macintosh|CrOS|X11/.test(navigator.userAgent);
+var SOFT = 0.3, WAKE_MS = 60000, light = 1, awakeUntil = 0;
+function lightAt(now) {
+  var p = prayers(now), age = now - p.last.at;
+  if (!TV || (typeof LANTERN !== 'undefined' && LANTERN)) return 1;
+  if (p.last.name === 'fajr') return Math.min(1, SOFT + (1 - SOFT) * age / (30 * MINUTE));
+  if (p.last.name !== 'isha') return 1;
+  var v = Math.max(0, Math.min(1, 1 - (age - NOW_MS) / (HOUR - NOW_MS))); // full while the glass says that it is Isha
+  return now % HOUR < MINUTE ? Math.max(SOFT, v) : v;
+}
+function setLight(now) {
+  var v = lightAt(now), s = el('stage').style;
+  if (ringing || Date.now() < awakeUntil) v = Math.max(0.5, v);
+  if (Math.abs(v - light) < 0.004 && v !== 0 && v !== 1 || v === light) return;
+  s.transition = 'opacity ' + (Date.now() < awakeUntil ? 0.4 : 3) + 's linear'; s.opacity = light = v;
+}
+// True when the press found the clock dark and was used up on lighting it.
+function wake() {
+  var dark = light < 0.12;
+  if (TV) { awakeUntil = Date.now() + WAKE_MS; setLight(nowMs()); }
+  if (dark) { unlock(); if (state === 'ask') startRadio(); if (state === 'on') pressed = true; }
+  return dark;
 }
 
 // ---------- the remote ----------
@@ -650,6 +678,7 @@ function press() {
 var wheelAt = 0;
 addEventListener('click', function (e) {
   if (ringing) { stopRing(); return; }
+  if (wake()) return;
   var b = el('bottom').getBoundingClientRect(), k = b.width / W;
   if (Math.abs(e.clientX - b.left - BELL_X * k) < 18 * U * k && Math.abs(e.clientY - b.top - BELL_Y * k) < 15 * U * k) { unlock(); switchAlarm(); } else press();
 });
@@ -658,6 +687,7 @@ addEventListener('keydown', function (e) {
   if (k !== 13 && k !== 32 && (k < 37 || k > 40) && k !== 415 && k !== 19 && k !== 413) return;
   e.preventDefault();
   if (ringing) { if (!e.repeat) stopRing(); return; }
+  if (wake()) return;
   if (k >= 37 && k <= 40) { unlock(); if (k === 40) count(1); else if (k === 38) count(-1); else choose(k === 37 ? 1 : -1); return; }
   if (e.repeat) return;
   if (k === 415) { unlock(); if (!wanted) startRadio(); } else if (k === 19 || k === 413) { if (wanted) stopRadio(); } else press();
@@ -666,7 +696,8 @@ addEventListener('wheel', function (e) {
   e.preventDefault();
   var now = Date.now();
   if (ringing || !e.deltaY || now - wheelAt < 90) return;
-  wheelAt = now; count(e.deltaY > 0 ? 1 : -1);
+  wheelAt = now; if (wake()) return;
+  count(e.deltaY > 0 ? 1 : -1);
 }, { passive: false });
 el('holder').addEventListener('mouseenter', function () { hover = true; if (started) tick(); });
 el('holder').addEventListener('mouseleave', function () { hover = false; if (started) tick(); });
