@@ -247,7 +247,7 @@ Beads.prototype.targets = function (down) {
 };
 Beads.prototype.go = function (down, ms) {
   var from = this.pos, to = this.targets(down), me = this;
-  this.down = down;
+  this.down = down; this.slow = null;
   if (this.stop) this.stop();
   this.stop = animate(ms, function (k) {
     k = Math.pow(k, 1.6);
@@ -265,8 +265,26 @@ Beads.prototype.finish = function (down, next) {
   clearTimeout(this.later); this.go(down, 170);
   this.later = setTimeout(function () { me.later = 0; me.go(next, 420); }, 330);
 };
+// The hour's own bead comes down slowly: it leaves with the bell's first stroke and lands on the third.
+// At one o'clock the others go back up first. They move on their own, so turning the glass does not cut it short.
+var STROKES_MS = 5200;
+Beads.prototype.drop = function (down) {
+  var me = this, n = this.n - down, top = this.targets(down - 1)[n], to = this.targets(down), slow = { from: this.pos, at: 0, t: 0 }, seen = -1;
+  clearTimeout(this.later); this.later = 0;
+  if (this.stop) this.stop();
+  this.down = down; this.slow = slow;
+  this.stop = animate(STROKES_MS, function (k) {
+    slow.t = k * STROKES_MS;
+    var b = Math.pow(Math.min(1, (slow.t - slow.at) / 420), 1.6), y = top + (to[n] - top) * Math.pow(k, 1.3);
+    if (b === 1 && k < 1 && Math.abs(y - seen) * GH < 0.4) return; // less work for a slow TV
+    seen = y;
+    me.pos = to.map(function (t, i) { return slow.from[i] + ((i === n ? y : t) - slow.from[i]) * b; });
+    me.draw();
+  }, function () { me.slow = null; });
+};
 Beads.prototype.mirror = function () {
   this.pos = this.pos.map(function (p) { return 1 - p; }).reverse();
+  if (this.slow) { this.slow.from = this.pos; this.slow.at = this.slow.t; this.draw(); return; }
   if (!this.later) this.go(this.down, 420);
 };
 Beads.prototype.draw = function () {
@@ -565,8 +583,9 @@ function tick() {
   watchRadio(Date.now()); watchFajr(now);
   drift(now); setLight(now);
   if (h !== hourNow) {
-    if (hourNow > 0 && now - emptyAt < 60000) strike(); // not after the TV slept through the hour
-    if (h < hourNow) hours.finish(hourNow, h); else hours.set(h);
+    var struck = hourNow > 0 && now - emptyAt < 60000; // not after the TV slept through the hour
+    if (struck) strike();
+    if (struck && h === hourNow % 12 + 1) hours.drop(h); else hours.set(h);
     hourNow = h;
   }
   var note = prayerNote(now), turn = false;
